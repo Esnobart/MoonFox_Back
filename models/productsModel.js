@@ -2,10 +2,16 @@ import { model, Schema } from 'mongoose';
 
 const productSchema = new Schema({
     name: {
-        type: String
+        type: String,
+        required: true,
+        trim: true,
+        maxlength: 180
     },
     price: {
-        type: Number
+        type: Number,
+        required: true,
+        min: 0,
+        max: 10_000_000
     },
     description: {
         type: String
@@ -51,8 +57,21 @@ const productSchema = new Schema({
     },
     inStock: {
         type: Number,
-        default: 0
+        default: 0,
+        min: 0,
+        max: 1_000_000,
+        validate: Number.isInteger
+    },
+    submission: {
+        type: Schema.Types.ObjectId,
+        ref: 'ProductSubmission'
     }
+});
+
+// Legacy products have no submission reference and are excluded from this index.
+productSchema.index({ submission: 1 }, {
+    unique: true,
+    partialFilterExpression: { submission: { $type: 'objectId' } }
 });
 
 const Product = model('Product', productSchema);

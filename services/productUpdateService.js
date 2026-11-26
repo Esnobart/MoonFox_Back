@@ -1,11 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { fileTypeFromBuffer } from 'file-type';
 
 import Collection from '../models/collectionsModel.js';
 import Product from '../models/productsModel.js';
 import User, { normalizeUserImages } from '../models/usersModel.js';
 import { productUpdateSchema } from '../models/productUpdateSchema.js';
-import { MAX_PRODUCT_IMAGE_SIZE, PRODUCT_IMAGE_TYPES } from '../middleware/productUpdateUpload.js';
+import { validateProductImages } from './productImageValidationService.js';
 import { deleteUnreferencedProductImages, uploadProductImage } from './productImagesService.js';
 
 const fail = (status, message) => {
@@ -31,43 +30,6 @@ const parseProductData = (body) => {
     return result.data;
 };
 
-const validateImages = async (images, files, product) => {
-    if (files.length > 5) fail(422, 'Use up to 5 new photos');
-
-    const existingUrls = new Set(product.images || []);
-    const retainedUrls = new Set();
-    const usedFiles = new Set();
-
-    for (const image of images) {
-        if ('url' in image) {
-            if (!existingUrls.has(image.url)) fail(422, 'A photo does not belong to this product');
-            if (retainedUrls.has(image.url)) fail(422, 'Each photo must appear only once');
-            retainedUrls.add(image.url);
-        } else {
-            if (image.fileIndex >= files.length) fail(422, 'A photo fileIndex is out of range');
-            if (usedFiles.has(image.fileIndex)) fail(422, 'Each new photo must appear only once');
-            usedFiles.add(image.fileIndex);
-        }
-    }
-
-    if (usedFiles.size !== files.length) fail(422, 'Every new photo must be included in images');
-
-    for (const file of files) {
-        if (!file.buffer?.length || file.buffer.length > MAX_PRODUCT_IMAGE_SIZE) {
-            fail(422, 'Each photo must contain data and be at most 10 MiB');
-        }
-        let detected;
-        try {
-            detected = await fileTypeFromBuffer(file.buffer);
-        } catch {
-            fail(422, 'Invalid photo file');
-        }
-        if (!detected || !PRODUCT_IMAGE_TYPES.has(detected.mime) || detected.mime !== file.mimetype) {
-            fail(422, 'Photo contents must match their JPG, PNG, WebP, GIF or AVIF type');
-        }
-    }
-};
-
 export const updateProduct = async (productId, body, files = []) => {
     if (!/^[a-f\d]{24}$/i.test(productId)) fail(400, 'Invalid product id');
     const { images: imageEntries, version, ...values } = parseProductData(body);
@@ -84,7 +46,7 @@ export const updateProduct = async (productId, body, files = []) => {
     if (!author) fail(422, 'Selected author does not exist');
     author.avatar = normalizeUserImages(author.avatar);
     if (!collection) fail(422, 'Selected collection does not exist');
-    await validateImages(imageEntries, files, product);
+    await validateProductImages(imageEntries, files, product.images);
 
     const uploadedAssets = [];
     let updatedProduct;

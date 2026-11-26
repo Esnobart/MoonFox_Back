@@ -8,6 +8,12 @@ import helmet from 'helmet';
 import usersRouter from './routes/usersRoutes.js';
 import productsRouter from './routes/productsRoutes.js';
 import productSubmissionRouter from './routes/productsSubmissionRoutes.js';
+import notificationsRouter from './routes/notificationsRoutes.js';
+import Product from './models/productsModel.js';
+import ProductSubmission from './models/productsSubmissionModel.js';
+import Notification from './models/notificationsModel.js';
+import Collection from './models/collectionsModel.js';
+import { migrateProductModeration } from './services/migrateProductModeration.js';
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
@@ -54,6 +60,7 @@ app.get('/api/health', (_, res) => {
 app.use('/api/users', usersRouter);
 app.use('/api/products', productsRouter);
 app.use('/api/products-submission', productSubmissionRouter);
+app.use('/api/notifications', notificationsRouter);
 
 app.use((_, res) => {
     res.status(404).json({ message: "Route not found" });
@@ -95,6 +102,10 @@ process.once('SIGINT', () => { void shutdown('SIGINT'); });
 
 try {
     await mongoose.connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
+    await migrateProductModeration();
+    // Build moderation indexes before accepting requests, including the unique
+    // product-to-submission link. Do not drop or rebuild existing indexes.
+    await Promise.all([Product.init(), ProductSubmission.init(), Notification.init(), Collection.init()]);
     if (!isShuttingDown) {
         console.log('Database connection successful');
         server = app.listen(port, '0.0.0.0', () => {

@@ -32,15 +32,12 @@ const userSchema = new Schema({
         select: false
     },
     avatar: {
-        // [profile photo, artist catalog banner, general catalog banner]
-        // Empty earlier slots are null so banners keep their positions.
         type: [String],
         default: [],
         castNonArrays: false,
         validate: (images) => Array.isArray(images) && images.length <= 3
     },
     avatarAsset: {
-        // Retained for cleanup of photos uploaded before avatarAssets existed.
         type: avatarAssetSchema,
         select: false
     },
