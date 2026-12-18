@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { productReviewsRouter } from './reviewsRoutes.js';
 
 import { getProductByIdController, getProductsController, updateProductController } from '../controllers/productsControllers.js';
 import { authMiddleware } from '../middleware/authMiddleware.js';
@@ -8,6 +9,7 @@ import { productUpdateUpload } from '../middleware/productUpdateUpload.js';
 const productsRouter = Router();
 
 productsRouter.get('/', getProductsController);
+productsRouter.use('/:productId/reviews', productReviewsRouter);
 
 productsRouter.get('/:productId', getProductByIdController);
 

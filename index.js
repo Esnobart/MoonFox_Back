@@ -7,6 +7,8 @@ import helmet from 'helmet';
 
 import usersRouter from './routes/usersRoutes.js';
 import productsRouter from './routes/productsRoutes.js';
+import { reviewsRouter } from './routes/reviewsRoutes.js';
+import Review from './models/reviewsModel.js';
 import productSubmissionRouter from './routes/productsSubmissionRoutes.js';
 import notificationsRouter from './routes/notificationsRoutes.js';
 import Product from './models/productsModel.js';
@@ -59,6 +61,7 @@ app.get('/api/health', (_, res) => {
 
 app.use('/api/users', usersRouter);
 app.use('/api/products', productsRouter);
+app.use('/api/reviews', reviewsRouter);
 app.use('/api/products-submission', productSubmissionRouter);
 app.use('/api/notifications', notificationsRouter);
 
@@ -105,7 +108,7 @@ try {
     await migrateProductModeration();
     // Build moderation indexes before accepting requests, including the unique
     // product-to-submission link. Do not drop or rebuild existing indexes.
-    await Promise.all([Product.init(), ProductSubmission.init(), Notification.init(), Collection.init()]);
+    await Promise.all([Product.init(), ProductSubmission.init(), Notification.init(), Collection.init(), Review.init()]);
     if (!isShuttingDown) {
         console.log('Database connection successful');
         server = app.listen(port, '0.0.0.0', () => {

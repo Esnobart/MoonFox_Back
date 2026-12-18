@@ -62,6 +62,8 @@ const productSchema = new Schema({
         max: 1_000_000,
         validate: Number.isInteger
     },
+    averageRating: { type: Number, default: 0, min: 0, max: 5 },
+    reviewsCount: { type: Number, default: 0, min: 0, validate: Number.isInteger },
     submission: {
         type: Schema.Types.ObjectId,
         ref: 'ProductSubmission'
