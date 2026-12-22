@@ -13,6 +13,8 @@ const orderSchema = new Schema({
                 ref: 'Product',
                 required: true
             },
+            unitPrice: { type: Number, min: 0 },
+            discountPercent: { type: Number, min: 0, max: 99 },
             quantity: {
                 type: Number,
                 required: true,

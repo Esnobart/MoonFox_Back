@@ -7,6 +7,7 @@ const productSchema = new Schema({
         trim: true,
         maxlength: 180
     },
+    discountPercent: { type: Number, min: 0, max: 99, default: 0, validate: Number.isInteger },
     price: {
         type: Number,
         required: true,
@@ -47,7 +48,7 @@ const productSchema = new Schema({
     },
     type: {
         type: String,
-        enum: ['Polaroids', 'Stickers', 'Pins', 'Keychains', 'Posters', 'Other'],
+        enum: ['Polaroids', 'Stickers', 'Sticker Packs', 'Pins', 'Keychains', 'Posters', 'Bundles', 'Other'],
         required: true,
         default: 'Other'
     },

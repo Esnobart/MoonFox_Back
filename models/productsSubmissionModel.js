@@ -4,13 +4,14 @@ import { MAX_COLLECTION_NAME_LENGTH, normalizeCollectionName } from './collectio
 
 const productDataSchema = new Schema({
     name: { type: String, trim: true, maxlength: 180 },
+    discountPercent: { type: Number, min: 0, max: 99, default: 0, validate: Number.isInteger },
     price: { type: Number, min: 0, max: 10_000_000 },
     description: { type: String, maxlength: 10_000 },
     images: { type: [String], default: [], castNonArrays: false, validate: (value) => value.length <= 5 },
     ageRestriction: { type: String, enum: ['None', '18+', '21+'], default: 'None' },
     collectionName: { type: Schema.Types.ObjectId, ref: 'Collection' },
     newCollectionName: { type: String, maxlength: MAX_COLLECTION_NAME_LENGTH, set: normalizeCollectionName },
-    type: { type: String, enum: ['Polaroids', 'Stickers', 'Pins', 'Keychains', 'Posters', 'Other'], default: 'Other' },
+    type: { type: String, enum: ['Polaroids', 'Stickers', 'Sticker Packs', 'Pins', 'Keychains', 'Posters', 'Bundles', 'Other'], default: 'Other' },
     inStock: { type: Number, min: 0, max: 1_000_000, default: 0, validate: Number.isInteger }
 }, { _id: false });
 

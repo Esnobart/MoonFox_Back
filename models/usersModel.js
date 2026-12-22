@@ -1,6 +1,6 @@
 import { model, Schema } from 'mongoose';
 
-export const PROFILE_IMAGE_FIELDS = ['avatar', 'artistBanner', 'catalogBanner'];
+export const PROFILE_IMAGE_FIELDS = ['avatar', 'artistBanner', 'catalogBanner', 'profileBanner'];
 
 export const normalizeUserImages = (images) => Array.isArray(images)
     ? [...images]
@@ -35,7 +35,7 @@ const userSchema = new Schema({
         type: [String],
         default: [],
         castNonArrays: false,
-        validate: (images) => Array.isArray(images) && images.length <= 3
+        validate: (images) => Array.isArray(images) && images.length <= PROFILE_IMAGE_FIELDS.length
     },
     avatarAsset: {
         type: avatarAssetSchema,

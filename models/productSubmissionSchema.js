@@ -19,6 +19,7 @@ const checkCollection = (required) => (product, context) => {
 };
 const productFields = z.strictObject({
     name: z.string().trim().min(1, 'Product name is required').max(180),
+    discountPercent: z.number().int().min(0).max(99).optional(),
     price: z.number().min(0).max(10_000_000)
         .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 0.000001, 'Use at most two decimal places'),
     description: z.string().trim().min(1, 'Product description is required').max(10_000),
@@ -26,7 +27,7 @@ const productFields = z.strictObject({
     ageRestriction: z.enum(['None', '18+', '21+']),
     collectionName: recordId.optional(),
     newCollectionName: newCollectionName.optional(),
-    type: z.enum(['Polaroids', 'Stickers', 'Pins', 'Keychains', 'Posters', 'Other']),
+    type: z.enum(['Polaroids', 'Stickers', 'Sticker Packs', 'Pins', 'Keychains', 'Posters', 'Bundles', 'Other']),
     inStock: z.number().int().min(0).max(1_000_000)
 });
 export const submissionProductSchema = productFields.superRefine(checkCollection(true));

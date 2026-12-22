@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
-import Collection from '../models/collectionsModel.js';
+import mongoose from 'mongoose';
+import { resolveProductCollection } from './resolveProductCollection.js';
 import Product from '../models/productsModel.js';
 import User, { normalizeUserImages } from '../models/usersModel.js';
 import { productUpdateSchema } from '../models/productUpdateSchema.js';
@@ -32,20 +33,17 @@ const parseProductData = (body) => {
 
 export const updateProduct = async (productId, body, files = []) => {
     if (!/^[a-f\d]{24}$/i.test(productId)) fail(400, 'Invalid product id');
-    const { images: imageEntries, version, ...values } = parseProductData(body);
+    const { images: imageEntries, version, collectionName, newCollectionName, ...values } = parseProductData(body);
     const product = await Product.findById(productId).select('+imageAssets').lean();
     if (!product) fail(404, 'Product not found');
     if (version !== undefined && version !== (product.__v ?? 0)) {
         fail(422, 'Product changed during editing. Reload it and try again');
     }
 
-    const [author, collection] = await Promise.all([
-        User.findById(values.author).select('username avatar role').lean(),
-        Collection.findById(values.collectionName).select('name coverImg').lean()
-    ]);
+    const author = await User.findById(values.author).select('username avatar role').lean();
+    let collection;
     if (!author) fail(422, 'Selected author does not exist');
     author.avatar = normalizeUserImages(author.avatar);
-    if (!collection) fail(422, 'Selected collection does not exist');
     await validateProductImages(imageEntries, files, product.images);
 
     const uploadedAssets = [];
@@ -67,18 +65,24 @@ export const updateProduct = async (productId, body, files = []) => {
             ...uploadedAssets
         ];
 
-        updatedProduct = await Product.findOneAndUpdate({
-            _id: productId,
-            __v: product.__v ?? { $exists: false }
-        }, {
-            $set: { ...values, images, imageAssets },
-            $inc: { __v: 1 }
-        }, { new: true, runValidators: true }).select('-imageAssets').lean();
+        const save = async (session) => {
+            collection = await resolveProductCollection({ collectionName, newCollectionName }, session);
+            updatedProduct = await Product.findOneAndUpdate({
+                _id: productId,
+                __v: product.__v ?? { $exists: false }
+            }, {
+                $set: { ...values, collectionName: collection._id, images, imageAssets },
+                $inc: { __v: 1 }
+            }, { session, new: true, runValidators: true }).select('-imageAssets').lean();
 
-        if (!updatedProduct) {
-            if (!await Product.exists({ _id: productId })) fail(404, 'Product not found');
-            fail(422, 'Product changed during editing. Reload it and try again');
-        }
+            if (!updatedProduct) {
+                if (!await Product.exists({ _id: productId }).session(session)) fail(404, 'Product not found');
+                fail(422, 'Product changed during editing. Reload it and try again');
+            }
+        };
+        // A stale product edit must not leave an empty collection behind.
+        if (newCollectionName) await mongoose.connection.transaction(save);
+        else await save(null);
     } catch (error) {
         await deleteUnreferencedProductImages(uploadedAssets);
         throw error;

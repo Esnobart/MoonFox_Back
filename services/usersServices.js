@@ -34,12 +34,19 @@ const userProductsPopulate = [
     }
 ];
 
+function publicSocials(user) {
+    const x = user.socials?.x;
+    if (user.role !== 'Creator' || !x?.id || x.isViewing === false || !x.username) return {};
+    return { x: { username: x.username, profileURL: 'https://x.com/' + encodeURIComponent(x.username) } };
+}
+
 const buildPublicUser = (user) => ({
     _id: user._id,
     username: user.username,
     email: user.email,
     avatar: normalizeUserImages(user.avatar),
     role: user.role,
+    socials: publicSocials(user),
     wishlist: user.wishlist,
     basket: user.basket
 });
@@ -231,6 +238,11 @@ async function loginOrRegisterWithX(profile) {
 
             if (!user.verify) throw new Error('Please verify your email before singing in');
 
+            if (user.socials?.x?.id === profile.id && user.socials.x.username !== profile.username) {
+                await User.updateOne({ _id: user._id, 'socials.x.id': profile.id },
+                    { $set: { 'socials.x.username': profile.username, 'socials.x.profileURL': xAcc.profileURL } });
+                user.socials.x.username = profile.username;
+            }
             await user.populate(userProductsPopulate);
 
             return {
@@ -465,7 +477,7 @@ async function setNewPassword(token, newPassword) {
 }
 
 async function getPublicUserProfile(username) {
-    const user = await User.findOne({ username }).select('_id username avatar role');
+    const user = await User.findOne({ username }).select('_id username avatar role socials.x.id socials.x.username socials.x.isViewing');
     if (!user) {
         const error = new Error('User not found');
         error.status = 404;
@@ -482,6 +494,7 @@ async function getPublicUserProfile(username) {
         username: user.username,
         avatar: normalizeUserImages(user.avatar),
         role: user.role,
+        socials: publicSocials(user),
         products
     };
 }

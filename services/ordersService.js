@@ -1,3 +1,7 @@
+import Order from '../models/ordersModel.js';
+import Product from '../models/productsModel.js';
+import { priceOrder } from './orderPricing.js';
+
 async function createSumupCheckout({ reference, amount, currency }) {
     const apiKey = process.env.SUMUP_API_KEY;
     const merchantCode = process.env.SUMUP_MERCHANT_CODE;
@@ -39,22 +43,23 @@ async function createSumupCheckout({ reference, amount, currency }) {
     return checkout;
 }
 
-async function checkoutService(orderData) {
-    if (!orderData || !orderData.items || !Array.isArray(orderData.items)) {
-        throw new Error('Invalid order data');
+export async function checkoutService(orderData) {
+    const items = orderData?.items;
+    if (!Array.isArray(items) || !items.length || items.some(item => !/^[a-f0-9]{24}$/i.test(item?.productId))) {
+        throw Object.assign(new Error('Invalid order data'), { status: 422 });
     }
-
+    const products = await Product.find({ _id: { $in: items.map(item => item.productId) } })
+        .select('price discountPercent inStock').lean();
+    const { lines, subtotal } = priceOrder(items, products);
+    const shipping = 1299;
     const order = new Order({
         user: orderData.user,
-        products: orderData.items.map(item => ({
-            product: item.productId,
-            quantity: item.quantity
-        })),
-        totalItemsPrice: orderData.totalAmount,
-        totalShippingPrice: 12.99,
-        totalPrice: orderData.totalAmount + 12.99,
-        customer: null,
-        address: null,
+        products: lines,
+        totalItemsPrice: subtotal / 100,
+        totalShippingPrice: shipping / 100,
+        totalPrice: (subtotal + shipping) / 100,
+        customer: orderData.customer,
+        address: orderData.address,
         status: 'Pending'
     });
 

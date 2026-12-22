@@ -46,7 +46,10 @@ export const updateUserProfile = async (sessionUser, body, files = {}) => {
     const sessionFilter = { _id: sessionUser._id, sessionVersion: sessionUser.sessionVersion };
     const user = await User.findOne(sessionFilter).select('+avatarAsset +avatarAssets').lean();
     if (!user) fail(401, 'Not authorized');
-    if (hasBanners && user.role !== 'Creator') fail(403, 'Only artists can change catalog banners');
+    if (hasBanners && user.role !== 'Creator' &&
+        !(user.role === 'Admin' && imageUploads.every(({ index }) => index === 0 || PROFILE_IMAGE_FIELDS[index] === 'profileBanner'))) {
+        fail(403, 'You cannot change this banner');
+    }
     // Validate the entire request before uploading any files.
     for (const { file } of imageUploads) await validateImage(file);
 
@@ -75,11 +78,11 @@ export const updateUserProfile = async (sessionUser, body, files = {}) => {
             ...sessionFilter,
             // Do not overwrite a concurrent image edit or a revoked artist role.
             ...(hasImages ? { __v: user.__v ?? { $exists: false } } : {}),
-            ...(hasBanners ? { role: 'Creator' } : {})
+            ...(hasBanners ? { role: user.role } : {})
         }, {
             $set: values,
             ...(hasImages ? { $inc: { __v: 1 }, $unset: { avatarAsset: 1 } } : {})
-        }, { new: true, runValidators: true });
+        }, { returnDocument: 'after', runValidators: true });
 
         if (!updatedUser) {
             if (!await User.exists(sessionFilter)) fail(401, 'Not authorized');

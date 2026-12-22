@@ -9,12 +9,12 @@ export const AVATAR_TYPES = new Set([
 const receiveImages = multer({
     storage: multer.memoryStorage(),
     limits: {
-        files: 3,
+        files: PROFILE_IMAGE_FIELDS.length,
         fileSize: MAX_AVATAR_SIZE,
         fields: 1,
         fieldSize: 1024,
         fieldNameSize: 100,
-        parts: 4
+        parts: PROFILE_IMAGE_FIELDS.length + 2
     },
     fileFilter: (_, file, callback) => {
         if (!AVATAR_TYPES.has(file.mimetype)) {
@@ -35,7 +35,7 @@ export const profileUpdateUpload = (req, res, next) => {
         const message = error.code === 'LIMIT_FILE_SIZE'
             ? 'Each profile image must be at most 10 MiB'
             : error instanceof multer.MulterError
-                ? 'Use an optional username and at most one file each for avatar, artistBanner and catalogBanner'
+                ? 'Use an optional username and at most one file each for avatar, artistBanner, catalogBanner and profileBanner'
                 : 'Invalid profile image upload. Use JPG, PNG, WebP, GIF or AVIF images';
 
         res.status(400).json({ message });
